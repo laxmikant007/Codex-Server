@@ -1,0 +1,20 @@
+name = "codex-server"
+main = "src/index.ts"
+compatibility_date = "2024-12-18"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+APP_ENV = "production"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "codex-db"
+database_id = "81399840-2194-4d88-b4b8-6cb7e3fde30f"
+
+[[migrations]]
+tag = "v1"
+new_classes = []
+
+[dev]
+port = 8787
+local_protocol = "http"

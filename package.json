@@ -1,19 +1,23 @@
 {
-  "name": "server",
+  "name": "codex-server",
   "version": "1.0.0",
-  "description": "This is server of codex ai",
-  
-  "type" : "module",
+  "description": "Codex AI Chat — Cloudflare Worker backend",
+  "type": "module",
   "scripts": {
-    "server" : "nodemon server"
+    "dev": "wrangler dev --local",
+    "deploy": "wrangler deploy",
+    "db:migrate:local": "wrangler d1 migrations apply codex-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply codex-db --remote",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src --ext .ts"
   },
-  "author": "Laxmikant Saraswat",
-  "license": "ISC",
   "dependencies": {
-    "cors": "^2.8.5",
-    "dotenv": "^16.0.3",
-    "express": "^4.18.2",
-    "nodemon": "^2.0.20",
-    "openai": "^3.1.0"
+    "hono": "^4.6.12",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20241218.0",
+    "typescript": "^5.7.2",
+    "wrangler": "^4.0.0"
   }
 }
