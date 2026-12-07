@@ -52,7 +52,7 @@ export async function verifyGoogleIdToken(
 ): Promise<GoogleClaims> {
   const parts = idToken.split('.');
   if (parts.length !== 3) throw new GoogleAuthError('malformed token');
-  const [headerB64, payloadB64, sigB64] = parts;
+  const [headerB64, payloadB64, sigB64] = parts as [string, string, string];
 
   let header: { kid?: string; alg?: string };
   let payload: { iss?: string; aud?: string; exp?: number; sub?: string; email?: string; name?: string; picture?: string };

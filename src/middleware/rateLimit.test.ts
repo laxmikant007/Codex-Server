@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
+import type { AppEnv } from '../middleware/auth.js';
 import type { D1Database } from '@cloudflare/workers-types';
 import { makeTestDb } from '../test/d1.js';
 import { perUserDaily, perIpBurst } from './rateLimit.js';
@@ -7,7 +8,7 @@ import { perUserDaily, perIpBurst } from './rateLimit.js';
 const FIXED = Date.UTC(2026, 11, 8, 12, 0, 0); // fixed clock (same UTC day)
 
 function userApp(db: D1Database, limit: number, clock = () => FIXED) {
-  const app = new Hono();
+  const app = new Hono<AppEnv>();
   app.use('*', async (c, next) => {
     c.set('user', { sub: c.req.header('x-user') ?? 'u1', email: null, name: null, picture: null, iat: 0, exp: 0 });
     await next();
@@ -19,7 +20,7 @@ function userApp(db: D1Database, limit: number, clock = () => FIXED) {
 }
 
 function ipApp(db: D1Database, limit: number, windowSec: number, clockRef: { t: number }) {
-  const app = new Hono();
+  const app = new Hono<AppEnv>();
   app.use('*', perIpBurst('test', limit, windowSec, () => clockRef.t));
   app.get('/', (c) => c.text('ok'));
   const env = { DB: db, SESSION_SECRET: 's', GOOGLE_CLIENT_ID: 'c' };

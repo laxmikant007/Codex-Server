@@ -27,11 +27,14 @@ export async function createConversation(
 
 export async function getConversationById(
   db: D1Database,
-  id: string
+  id: string,
+  userId?: string
 ): Promise<Conversation | null> {
-  const result = await db.prepare(
-    `SELECT * FROM conversations WHERE id = ?`
-  ).bind(id).first<Conversation>();
+  const sql = userId
+    ? `SELECT * FROM conversations WHERE id = ? AND user_id = ?`
+    : `SELECT * FROM conversations WHERE id = ?`;
+  const stmt = userId ? db.prepare(sql).bind(id, userId) : db.prepare(sql).bind(id);
+  const result = await stmt.first<Conversation>();
 
   return result ?? null;
 }
@@ -40,15 +43,17 @@ export async function listConversations(
   db: D1Database,
   options: { limit?: number; offset?: number; includeArchived?: boolean; userId?: string } = {}
 ): Promise<Conversation[]> {
-  const { limit = 50, offset = 0, includeArchived = false } = options;
+  const { limit = 50, offset = 0, includeArchived = false, userId } = options;
 
   const archiveFilter = includeArchived ? '' : 'AND archived_at IS NULL';
+  const userFilter = userId ? 'AND user_id = ?' : '';
+  const binds: unknown[] = userId ? [userId, limit, offset] : [limit, offset];
   const result = await db.prepare(
     `SELECT * FROM conversations
-     WHERE 1=1 ${archiveFilter}
+     WHERE 1=1 ${userFilter} ${archiveFilter}
      ORDER BY updated_at DESC
      LIMIT ? OFFSET ?`
-  ).bind(limit, offset).all<Conversation>();
+  ).bind(...binds).all<Conversation>();
 
   return result.results;
 }
@@ -104,7 +109,8 @@ export async function touchConversation(db: D1Database, id: string): Promise<voi
 export async function searchConversations(
   db: D1Database,
   query: string,
-  limit = 20
+  limit = 20,
+  userId?: string
 ): Promise<Array<{
   conversation_id: string;
   conversation_title: string;
@@ -112,15 +118,19 @@ export async function searchConversations(
   created_at: string;
 }>> {
   const like = `%${query}%`;
+  const titleUserFilter = userId ? 'AND user_id = ?' : '';
+  const msgUserFilter = userId ? 'AND c.user_id = ?' : '';
+  const titleBinds: unknown[] = userId ? [like, userId, limit] : [like, limit];
+  const msgBinds: unknown[] = userId ? [like, userId, limit] : [like, limit];
 
   // Search conversation titles
   const titleResults = await db.prepare(
     `SELECT id as conversation_id, title as conversation_title, NULL as message_excerpt, created_at
      FROM conversations
-     WHERE title LIKE ? AND archived_at IS NULL
+     WHERE title LIKE ? ${titleUserFilter} AND archived_at IS NULL
      ORDER BY updated_at DESC
      LIMIT ?`
-  ).bind(like, limit).all<{
+  ).bind(...titleBinds).all<{
     conversation_id: string;
     conversation_title: string;
     message_excerpt: string | null;
@@ -133,10 +143,10 @@ export async function searchConversations(
             SUBSTR(m.content, 1, 120) as message_excerpt, m.created_at
      FROM messages m
      JOIN conversations c ON c.id = m.conversation_id
-     WHERE m.content LIKE ? AND c.archived_at IS NULL AND m.role != 'system'
+     WHERE m.content LIKE ? ${msgUserFilter} AND c.archived_at IS NULL AND m.role != 'system'
      ORDER BY m.created_at DESC
      LIMIT ?`
-  ).bind(like, limit).all<{
+  ).bind(...msgBinds).all<{
     conversation_id: string;
     conversation_title: string;
     message_excerpt: string | null;

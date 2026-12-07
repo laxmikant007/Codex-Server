@@ -59,7 +59,7 @@ export async function signSession(payload: SessionClaims, secret: string): Promi
 export async function verifySession(token: string, secret: string): Promise<SessionClaims> {
   const parts = token.split('.');
   if (parts.length !== 3) throw new SessionError('malformed token');
-  const [header, body, sig] = parts;
+  const [header, body, sig] = parts as [string, string, string];
   const data = `${header}.${body}`;
   let sigBytes: Uint8Array;
   try {

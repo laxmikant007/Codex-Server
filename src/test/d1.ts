@@ -39,6 +39,9 @@ export class ShimD1 {
 /** In-memory D1 with all migrations applied, ready for repository tests. */
 export function makeTestDb(migrationsDir = join(process.cwd(), 'migrations')): ShimD1 {
   const sqlite = new DatabaseSync(':memory:');
+  // D1 does not enforce foreign keys by default (migration 0002 relies on this);
+  // node:sqlite enforces them, so turn them off to match D1's behaviour.
+  sqlite.exec('PRAGMA foreign_keys = OFF;');
   const files = readdirSync(migrationsDir)
     .filter((f) => f.endsWith('.sql'))
     .sort();

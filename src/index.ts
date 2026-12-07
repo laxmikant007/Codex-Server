@@ -1,15 +1,16 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
-import type { Env } from './types/index.js';
 import { generateRequestId } from './utils/id.js';
 import { getAvailableModels } from './services/grok.js';
 import authRoute from './routes/auth.js';
 import chatRoute from './routes/chat.js';
 import conversationsRoute from './routes/conversations.js';
 import settingsRoute from './routes/settings.js';
+import { requireAuth, type AppEnv } from './middleware/auth.js';
+import { perUserDaily, perIpBurst } from './middleware/rateLimit.js';
 
-const app = new Hono<{ Bindings: Env }>();
+const app = new Hono<AppEnv>();
 
 // Security headers
 app.use('*', secureHeaders());
@@ -41,12 +42,24 @@ app.get('/', (c) => c.json({
 // Models endpoint
 app.get('/api/models', (c) => c.json({ models: getAvailableModels() }));
 
-// Search endpoint (at top level for convenience)
+// --- Auth gating + rate limits -------------------------------------------------
+// Pre-auth burst cap on the login endpoint (per IP).
+app.use('/api/auth/google', perIpBurst('auth', 20, 600));
+// Everything below requires a signed-in user.
+app.use('/api/search', requireAuth);
+app.use('/api/chat', requireAuth, perIpBurst('chat', 60, 600), perUserDaily(100));
+app.use('/api/chat/*', requireAuth, perIpBurst('chat', 60, 600), perUserDaily(100));
+app.use('/api/conversations', requireAuth);
+app.use('/api/conversations/*', requireAuth);
+app.use('/api/settings', requireAuth);
+app.use('/api/settings/*', requireAuth);
+
+// Search endpoint (at top level for convenience) — scoped to the caller.
 app.get('/api/search', async (c) => {
   const { searchConversations } = await import('./db/repositories/conversations.js');
   const q = c.req.query('q')?.trim() ?? '';
   if (q.length < 2) return c.json({ results: [] });
-  const results = await searchConversations(c.env.DB, q, 20);
+  const results = await searchConversations(c.env.DB, q, 20, c.get('user').sub);
   return c.json({ results });
 });
 

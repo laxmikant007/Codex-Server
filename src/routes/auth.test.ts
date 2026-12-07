@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { Hono } from 'hono';
 import type { D1Database } from '@cloudflare/workers-types';
 import authRoute from './auth.js';
+import type { AppEnv } from '../middleware/auth.js';
 import { makeTestDb } from '../test/d1.js';
 import { signSession } from '../services/session.js';
 import { GoogleAuthError, type GoogleClaims } from '../services/google.js';
@@ -10,7 +11,7 @@ const SECRET = 'test-secret-value-at-least-32-bytes-long!!';
 const CLIENT_ID = 'client.apps.googleusercontent.com';
 
 function makeApp(db: D1Database, verifyStub?: (t: string, c: string) => Promise<GoogleClaims>) {
-  const app = new Hono();
+  const app = new Hono<AppEnv>();
   app.use('*', async (c, next) => {
     if (verifyStub) c.set('verifyGoogle', verifyStub);
     await next();
@@ -42,7 +43,7 @@ describe('auth routes', () => {
     const res = await post(app, env, { id_token: 'anything' });
     expect(res.status).toBe(401);
     const { results } = await db.prepare('SELECT count(*) AS n FROM users').all<{ n: number }>();
-    expect(results[0].n).toBe(0);
+    expect(results[0]?.n).toBe(0);
   });
 
   it('GET /me without Authorization → 401', async () => {

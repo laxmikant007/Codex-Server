@@ -1,16 +1,16 @@
 import { Hono } from 'hono';
-import type { Env } from '../types/index.js';
+import type { AppEnv } from '../middleware/auth.js';
 import { GrokService } from '../services/grok.js';
 import { buildConversationContext, buildMessageArray } from '../services/context.js';
 import { generateTitle } from '../services/title.js';
-import { createConversation, updateConversation, touchConversation } from '../db/repositories/conversations.js';
+import { createConversation, updateConversation, touchConversation, getConversationById } from '../db/repositories/conversations.js';
 import { createMessage, updateMessageStatus } from '../db/repositories/messages.js';
 import { ChatRequestSchema, validateRequest, validateModel } from '../middleware/validation.js';
 import { handleError, errorResponse } from '../middleware/error.js';
 import { generateRequestId } from '../utils/id.js';
 import { log } from '../utils/logger.js';
 
-const chat = new Hono<{ Bindings: Env }>();
+const chat = new Hono<AppEnv>();
 
 chat.post('/', async (c) => {
   const requestId = generateRequestId();
@@ -30,10 +30,14 @@ chat.post('/', async (c) => {
     let conversationId = conversation_id;
     let isNewConversation = false;
 
+    const uid = c.get('user').sub;
     if (!conversationId) {
-      const conv = await createConversation(c.env.DB, { model });
+      const conv = await createConversation(c.env.DB, { model }, uid);
       conversationId = conv.id;
       isNewConversation = true;
+    } else {
+      const owned = await getConversationById(c.env.DB, conversationId, uid);
+      if (!owned) return errorResponse(c, 'NOT_FOUND', 'Conversation not found', 404);
     }
 
     // Persist user message
@@ -191,9 +195,9 @@ chat.post('/regenerate', async (c) => {
     const lastUserMsg = [...messages].reverse().find(m => m.role === 'user');
     if (!lastUserMsg) return errorResponse(c, 'NO_USER_MESSAGE', 'No user message found', 400);
 
-    const { getConversationById } = await import('../db/repositories/conversations.js');
-    const conv = await getConversationById(c.env.DB, conversation_id);
-    const model = conv?.model ?? 'grok-3-mini';
+    const conv = await getConversationById(c.env.DB, conversation_id, c.get('user').sub);
+    if (!conv) return errorResponse(c, 'NOT_FOUND', 'Conversation not found', 404);
+    const model = conv.model ?? 'grok-3-mini';
 
     const context = await buildConversationContext(c.env.DB, conversation_id, conv?.system_prompt);
     const grokMessages = buildMessageArray(context, lastUserMsg.content);

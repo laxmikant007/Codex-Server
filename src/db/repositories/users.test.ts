@@ -13,7 +13,7 @@ describe('upsertUserByGoogle', () => {
     expect(user.google_sub).toBe('g-1');
     expect(user.email).toBe('a@x.com');
     const { results } = await d.prepare('SELECT count(*) AS n FROM users').all<{ n: number }>();
-    expect(results[0].n).toBe(1);
+    expect(results[0]?.n).toBe(1);
   });
 
   it('second login with same sub updates, does not duplicate', async () => {
@@ -23,6 +23,6 @@ describe('upsertUserByGoogle', () => {
     expect(second.id).toBe(first.id);
     expect(second.name).toBe('Ann Renamed');
     const { results } = await d.prepare('SELECT count(*) AS n FROM users').all<{ n: number }>();
-    expect(results[0].n).toBe(1);
+    expect(results[0]?.n).toBe(1);
   });
 });
