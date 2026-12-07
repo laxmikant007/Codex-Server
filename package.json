@@ -9,7 +9,9 @@
     "db:migrate:local": "wrangler d1 migrations apply codex-db --local",
     "db:migrate:remote": "wrangler d1 migrations apply codex-db --remote",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src --ext .ts"
+    "lint": "eslint src --ext .ts",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "hono": "^4.6.12",
@@ -18,6 +20,7 @@
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20241218.0",
     "typescript": "^5.7.2",
+    "vitest": "^2.1.9",
     "wrangler": "^4.0.0"
   }
 }
