@@ -2,6 +2,8 @@ export interface Env {
   DB: D1Database;
   GROK_KEY: string;
   APP_ENV: string;
+  SESSION_SECRET: string;
+  GOOGLE_CLIENT_ID: string;
 }
 
 export interface User {
@@ -9,6 +11,7 @@ export interface User {
   email: string | null;
   name: string | null;
   avatar_url: string | null;
+  google_sub: string | null;
   created_at: string;
   updated_at: string;
 }
