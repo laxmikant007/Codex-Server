@@ -34,4 +34,11 @@ describe('session jwt', () => {
     const token = await signSession(claims({ exp: now - 10 }), SECRET);
     await expect(verifySession(token, SECRET)).rejects.toBeInstanceOf(SessionError);
   });
+
+  it('fails closed on a missing/short secret (no forgery via empty key)', async () => {
+    await expect(signSession(claims(), '')).rejects.toBeInstanceOf(SessionError);
+    await expect(signSession(claims(), 'tooshort')).rejects.toBeInstanceOf(SessionError);
+    const token = await signSession(claims(), SECRET);
+    await expect(verifySession(token, '')).rejects.toBeInstanceOf(SessionError);
+  });
 });

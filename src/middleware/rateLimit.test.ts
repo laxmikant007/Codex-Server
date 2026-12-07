@@ -14,9 +14,10 @@ function userApp(db: D1Database, limit: number, clock = () => FIXED) {
     await next();
   });
   app.use('*', perUserDaily(limit, clock));
-  app.get('/', (c) => c.text('ok'));
+  app.get('/', (c) => c.text('ok', Number(c.req.header('x-status') ?? '200') as 200));
   const env = { DB: db, SESSION_SECRET: 's', GOOGLE_CLIENT_ID: 'c' };
-  return (user = 'u1') => app.request('/', { headers: { 'x-user': user } }, env);
+  return (user = 'u1', status?: string) =>
+    app.request('/', { headers: { 'x-user': user, ...(status ? { 'x-status': status } : {}) } }, env);
 }
 
 function ipApp(db: D1Database, limit: number, windowSec: number, clockRef: { t: number }) {
@@ -50,6 +51,15 @@ describe('perUserDaily', () => {
     expect((await req('A')).status).toBe(429);
     expect((await req('B')).status).toBe(200);
   });
+
+  it('does not count failed (4xx/5xx) responses against the cap', async () => {
+    const req = userApp(makeTestDb() as unknown as D1Database, 2);
+    for (let i = 0; i < 5; i++) expect((await req('u1', '500')).status).toBe(500);
+    // quota untouched by the failures: 2 successes allowed, 3rd blocked
+    expect((await req('u1')).status).toBe(200);
+    expect((await req('u1')).status).toBe(200);
+    expect((await req('u1')).status).toBe(429);
+  });
 });
 
 describe('perIpBurst', () => {
@@ -61,5 +71,20 @@ describe('perIpBurst', () => {
     expect((await req()).status).toBe(429);
     clock.t += 61_000; // advance past the window
     expect((await req()).status).toBe(200);
+  });
+
+  it('increments atomically (counts the rejected request — no read-then-write race window)', async () => {
+    const clock = { t: 1_000_000 };
+    const d = makeTestDb() as unknown as D1Database;
+    const req = ipApp(d, 2, 60, clock);
+    await req();
+    await req();
+    await req(); // 3rd rejected
+    const windowStart = Math.floor(Math.floor(clock.t / 1000) / 60) * 60;
+    const row = await d
+      .prepare('SELECT count FROM rate_events WHERE bucket = ? AND window_start = ?')
+      .bind('ip:1.2.3.4:test', windowStart)
+      .first<{ count: number }>();
+    expect(row?.count).toBe(3);
   });
 });

@@ -42,6 +42,10 @@ function b64urlDecodeToStr(s: string): string {
 }
 
 async function hmacKey(secret: string): Promise<CryptoKey> {
+  // Fail closed: a missing/short secret must never key the HMAC, or tokens become forgeable.
+  if (!secret || secret.length < 32) {
+    throw new SessionError('session secret not configured');
+  }
   return crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, [
     'sign',
     'verify',
