@@ -4,6 +4,7 @@ import { secureHeaders } from 'hono/secure-headers';
 import type { Env } from './types/index.js';
 import { generateRequestId } from './utils/id.js';
 import { getAvailableModels } from './services/grok.js';
+import authRoute from './routes/auth.js';
 import chatRoute from './routes/chat.js';
 import conversationsRoute from './routes/conversations.js';
 import settingsRoute from './routes/settings.js';
@@ -50,6 +51,7 @@ app.get('/api/search', async (c) => {
 });
 
 // Routes
+app.route('/api/auth', authRoute);
 app.route('/api/chat', chatRoute);
 app.route('/api/conversations', conversationsRoute);
 app.route('/api/settings', settingsRoute);
