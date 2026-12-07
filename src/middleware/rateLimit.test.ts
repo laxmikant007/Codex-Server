@@ -1,0 +1,64 @@
+import { describe, it, expect } from 'vitest';
+import { Hono } from 'hono';
+import type { D1Database } from '@cloudflare/workers-types';
+import { makeTestDb } from '../test/d1.js';
+import { perUserDaily, perIpBurst } from './rateLimit.js';
+
+const FIXED = Date.UTC(2026, 11, 8, 12, 0, 0); // fixed clock (same UTC day)
+
+function userApp(db: D1Database, limit: number, clock = () => FIXED) {
+  const app = new Hono();
+  app.use('*', async (c, next) => {
+    c.set('user', { sub: c.req.header('x-user') ?? 'u1', email: null, name: null, picture: null, iat: 0, exp: 0 });
+    await next();
+  });
+  app.use('*', perUserDaily(limit, clock));
+  app.get('/', (c) => c.text('ok'));
+  const env = { DB: db, SESSION_SECRET: 's', GOOGLE_CLIENT_ID: 'c' };
+  return (user = 'u1') => app.request('/', { headers: { 'x-user': user } }, env);
+}
+
+function ipApp(db: D1Database, limit: number, windowSec: number, clockRef: { t: number }) {
+  const app = new Hono();
+  app.use('*', perIpBurst('test', limit, windowSec, () => clockRef.t));
+  app.get('/', (c) => c.text('ok'));
+  const env = { DB: db, SESSION_SECRET: 's', GOOGLE_CLIENT_ID: 'c' };
+  return (ip = '1.2.3.4') => app.request('/', { headers: { 'CF-Connecting-IP': ip } }, env);
+}
+
+describe('perUserDaily', () => {
+  it('allows up to the limit then 429 on limit+1', async () => {
+    const req = userApp(makeTestDb() as unknown as D1Database, 3);
+    for (let i = 0; i < 3; i++) expect((await req()).status).toBe(200);
+    const over = await req();
+    expect(over.status).toBe(429);
+  });
+
+  it('429 carries a Retry-After header', async () => {
+    const req = userApp(makeTestDb() as unknown as D1Database, 1);
+    await req();
+    const over = await req();
+    expect(over.status).toBe(429);
+    expect(Number(over.headers.get('Retry-After'))).toBeGreaterThan(0);
+  });
+
+  it('separate users have separate counters', async () => {
+    const req = userApp(makeTestDb() as unknown as D1Database, 2);
+    await req('A');
+    await req('A');
+    expect((await req('A')).status).toBe(429);
+    expect((await req('B')).status).toBe(200);
+  });
+});
+
+describe('perIpBurst', () => {
+  it('resets after the window elapses', async () => {
+    const clock = { t: 1_000_000 };
+    const req = ipApp(makeTestDb() as unknown as D1Database, 2, 60, clock);
+    expect((await req()).status).toBe(200);
+    expect((await req()).status).toBe(200);
+    expect((await req()).status).toBe(429);
+    clock.t += 61_000; // advance past the window
+    expect((await req()).status).toBe(200);
+  });
+});
