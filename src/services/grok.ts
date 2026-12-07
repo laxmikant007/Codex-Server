@@ -3,8 +3,15 @@ import { log } from '../utils/logger.js';
 
 // Groq (console.groq.com) — fast inference, OpenAI-compatible API
 const GROK_BASE_URL = 'https://api.groq.com/openai/v1';
-const DEFAULT_MODEL = 'groq/compound';
+const DEFAULT_MODEL = 'openai/gpt-oss-120b';
 const MAX_TOKENS = 8192;
+
+// Groq retired the `groq/compound*` models; map any retired/unknown id (incl.
+// older saved conversations using `grok-3-mini` or `groq/compound`) to a live one.
+const VALID_MODELS = new Set(['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b']);
+function normalizeModel(model?: string): string {
+  return model && VALID_MODELS.has(model) ? model : DEFAULT_MODEL;
+}
 
 export interface StreamCallbacks {
   onChunk: (text: string) => void;
@@ -32,7 +39,7 @@ export class GrokService {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model,
+        model: normalizeModel(model),
         messages,
         stream: true,
         temperature,
@@ -108,7 +115,7 @@ export class GrokService {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model,
+        model: normalizeModel(model),
         messages,
         stream: false,
         temperature,
@@ -142,9 +149,8 @@ export class GrokError extends Error {
 
 export function getAvailableModels(): Array<{ id: string; name: string; description: string }> {
   return [
-    { id: 'groq/compound', name: 'Compound', description: 'Best quality — powerful coding & reasoning' },
-    { id: 'groq/compound-mini', name: 'Compound Mini', description: 'Fast & lightweight' },
-    { id: 'openai/gpt-oss-120b', name: 'GPT OSS 120B', description: 'Open-source 120B model' },
-    { id: 'openai/gpt-oss-20b', name: 'GPT OSS 20B', description: 'Fast open-source model' },
+    { id: 'openai/gpt-oss-120b', name: 'GPT OSS 120B', description: 'Best quality — powerful coding & reasoning' },
+    { id: 'openai/gpt-oss-20b', name: 'GPT OSS 20B', description: 'Fast & lightweight' },
+    { id: 'qwen/qwen3.8-27b', name: 'Qwen3 27B', description: 'Strong reasoning alternative' },
   ];
 }
