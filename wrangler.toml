@@ -5,6 +5,8 @@ compatibility_flags = ["nodejs_compat"]
 
 [vars]
 APP_ENV = "production"
+# Public Google OAuth Client ID (the ID-token audience; not a secret).
+GOOGLE_CLIENT_ID = "1043988642526-i268bmbcqh9a5hjqtfibm1cco9k5jft2.apps.googleusercontent.com"
 
 [[d1_databases]]
 binding = "DB"
