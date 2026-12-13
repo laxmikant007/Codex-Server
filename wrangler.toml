@@ -6,6 +6,8 @@ compatibility_flags = ["nodejs_compat"]
 [vars]
 APP_ENV = "production"
 # Public Google OAuth Client ID (the ID-token audience; not a secret).
+# Sender for sign-in code emails (domain must be verified in Resend). RESEND_API_KEY is a secret.
+EMAIL_FROM = "Codex <login@laxmikant.space>"
 GOOGLE_CLIENT_ID = "1043988642526-i268bmbcqh9a5hjqtfibm1cco9k5jft2.apps.googleusercontent.com"
 
 [[d1_databases]]

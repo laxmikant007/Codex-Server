@@ -7,6 +7,9 @@ import type { GoogleClaims } from '../services/google.js';
 export type AppVars = {
   user: SessionClaims;
   verifyGoogle?: (idToken: string, clientId: string) => Promise<GoogleClaims>;
+  /** Test seams for email sign-in. */
+  sendCodeEmail?: (to: string, code: string) => Promise<void>;
+  now?: () => number;
 };
 
 export type AppEnv = { Bindings: Env; Variables: AppVars };

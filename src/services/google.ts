@@ -6,6 +6,8 @@ export interface GoogleClaims {
   email: string | null;
   name: string | null;
   picture: string | null;
+  /** Google's own check that the user controls `email`. Required before linking by email. */
+  email_verified?: boolean;
 }
 
 export interface Jwks {
@@ -55,7 +57,7 @@ export async function verifyGoogleIdToken(
   const [headerB64, payloadB64, sigB64] = parts as [string, string, string];
 
   let header: { kid?: string; alg?: string };
-  let payload: { iss?: string; aud?: string; exp?: number; sub?: string; email?: string; name?: string; picture?: string };
+  let payload: { iss?: string; aud?: string; exp?: number; sub?: string; email?: string; name?: string; picture?: string; email_verified?: boolean | string };
   try {
     header = b64urlToJson(headerB64);
     payload = b64urlToJson(payloadB64);
@@ -94,5 +96,6 @@ export async function verifyGoogleIdToken(
     email: payload.email ?? null,
     name: payload.name ?? null,
     picture: payload.picture ?? null,
+    email_verified: payload.email_verified === true || payload.email_verified === 'true',
   };
 }

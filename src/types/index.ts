@@ -4,6 +4,9 @@ export interface Env {
   APP_ENV: string;
   SESSION_SECRET: string;
   GOOGLE_CLIENT_ID: string;
+  /** Resend API key (secret) and sender, e.g. "Codex <login@laxmikant.space>" (var). */
+  RESEND_API_KEY?: string;
+  EMAIL_FROM?: string;
 }
 
 export interface User {

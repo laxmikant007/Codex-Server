@@ -24,3 +24,7 @@ process.env
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# Local wrangler secrets
+.dev.vars
+.wrangler/

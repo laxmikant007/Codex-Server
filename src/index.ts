@@ -45,6 +45,8 @@ app.get('/api/models', (c) => c.json({ models: getAvailableModels() }));
 // --- Auth gating + rate limits -------------------------------------------------
 // Pre-auth burst cap on the login endpoint (per IP).
 app.use('/api/auth/google', perIpBurst('auth', 20, 600));
+app.use('/api/auth/email/start', perIpBurst('auth-email-start', 10, 600));
+app.use('/api/auth/email/verify', perIpBurst('auth-email-verify', 30, 600));
 // Everything below requires a signed-in user.
 app.use('/api/search', requireAuth);
 app.use('/api/chat', requireAuth, perIpBurst('chat', 60, 600), perUserDaily(100));
